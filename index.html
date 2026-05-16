@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gerador de Música AI com Download por Link</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #000;
+        }
+        
+        /* Container dos Iframes */
+        .iframe-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.98);
+        }
+
+        /* CONFIGURAÇÃO BASE DOS BOTÕES FLUTUANTES TRANSPARENTES */
+        .float-btn {
+            position: fixed;
+            width: 60px;
+            height: 60px;
+            background-color: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            color: rgba(255, 255, 255, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            z-index: 9999;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            transition: all 0.2s ease;
+        }
+        .float-btn:active {
+            background-color: rgba(255, 255, 255, 0.25);
+            transform: scale(0.92);
+            color: #fff;
+        }
+
+        /* POSICIONAMENTO DOS BOTÕES NA PARTE INFERIOR */
+        #download-btn { bottom: 30px; left: 30px; font-size: 22px; } /* Baixar por Link (Movido para a Esquerda) */
+        #toggle-btn { bottom: 30px; right: 30px; font-size: 24px; } /* Mudar site (Mantido na Direita) */
+
+    </style>
+</head>
+<body>
+
+    <div class="iframe-container">
+        <!-- Site 1: SongGenerator -->
+        <iframe id="site1" src="https://songgenerator.io/pt/app" allow="autoplay"></iframe>
+        <!-- Site 2: Brev.ai -->
+        <iframe id="site2" class="hidden" src="https://brev.ai/pt/app" allow="autoplay"></iframe>
+    </div>
+
+    /* BOTÕES FLUTUANTES INFERIORES */
+    <!-- Inferior Esquerdo: Baixar por Link (Movido) -->
+    <div id="download-btn" class="float-btn" onclick="baixarMusicaPorLink()" title="Baixar música por link">📥</div>
+
+    <!-- Inferior Direito: Alternar de Site (Mantido) -->
+    <div id="toggle-btn" class="float-btn" onclick="alternarSite()" title="Mudar de Site">⇄</div>
+
+    <script>
+        const site1 = document.getElementById('site1');
+        const site2 = document.getElementById('site2');
+        
+        let mostrandoSite1 = true;
+        let linkMusicaAtual = "";
+
+        // 1. Alternar entre os sites
+        function alternarSite() {
+            if (mostrandoSite1) {
+                site1.classList.add('hidden');
+                site2.classList.remove('hidden');
+            } else {
+                site2.classList.add('hidden');
+                site1.classList.remove('hidden');
+            }
+            mostrandoSite1 = !mostrandoSite1;
+        }
+
+        // 2. Função para Baixar Música por Link
+        function baixarMusicaPorLink() {
+            // Sugere o link capturado automaticamente (se houver) ou abre espaço para colar um novo
+            const urlParaDownload = prompt("Insira ou confirme o link da música para baixar:", linkMusicaAtual);
+            
+            if (urlParaDownload) {
+                const a = document.createElement('a');
+                a.href = urlParaDownload;
+                a.download = 'musica_gerada_ai.mp3'; // Nome padrão do arquivo baixado
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+        }
+
+        // Captura automática em segundo plano caso o iframe envie o link da música gerada
+        window.addEventListener('message', function(event) {
+            if (event.data && (event.data.audioUrl || event.data.type === 'AUDIO_CREATED')) {
+                linkMusicaAtual = event.data.audioUrl;
+            }
+        });
+
+        // Verificação periódica em segundo plano para capturar links de áudio iniciados nos sites
+        setInterval(() => {
+            try {
+                const frames = [site1, site2];
+                frames.forEach(frame => {
+                    if (frame.contentWindow) {
+                        const audios = frame.contentWindow.document.getElementsByTagName('audio');
+                        for (let audio of audios) {
+                            if (!audio.paused) {
+                                linkMusicaAtual = audio.src; // Captura automática do link para facilitar o download
+                            }
+                        }
+                    }
+                });
+            } catch (e) {
+                // Restrição cross-origin padrão de navegadores web
+            }
+        }, 1500);
+    </script>
+</body>
+</html>
+
